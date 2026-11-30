@@ -31,16 +31,16 @@
   label.f { display:block; font-size:14px; color:var(--mu); margin:12px 0 4px; }
   input, select, textarea { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--bd); border-radius:10px; background:#fff; }
   textarea { min-height:80px; resize:vertical; }
-  .seg { display:flex; gap:8px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   .seg button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--bd); background:#fff; font:inherit; }
   .seg button.on { border-color:var(--p); background:#F1EEFF; color:var(--p); font-weight:600; }
   .btn { display:block; width:100%; padding:13px; border:none; border-radius:12px; font:inherit; font-weight:600; color:#fff; background:var(--g); margin-top:16px; }
   .btn.sec { background:#fff; color:var(--tx); border:1px solid var(--bd); }
   .btn[disabled] { opacity:.6; }
   .err { color:var(--r); font-size:14px; margin-top:6px; min-height:1px; }
-  .bal { display:flex; gap:10px; }
-  .bal div { flex:1; background:var(--bg); border-radius:10px; padding:10px; text-align:center; }
-  .bal b { display:block; font-size:22px; }
+  .bal { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .bal div { background:var(--bg); border-radius:10px; padding:8px 4px; text-align:center; }
+  .bal b { display:block; font-size:20px; }
   .bal small { color:var(--mu); }
   h2 { font-size:16px; margin:18px 0 8px; display:flex; justify-content:space-between; align-items:center; }
   h2 small { font-weight:400; color:var(--mu); font-size:13px; }
@@ -233,14 +233,16 @@ function readBase64(file) {
   });
 }
 function renderLeave() {
-  const b = me.balance || { sick: {}, personal: {} };
+  const b = me.balance || { types: [] };
+  const types = b.types && b.types.length ? b.types : [{ name: 'ลาป่วย' }, { name: 'ลากิจ' }];
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const balHtml = types.filter((t) => !t.unlimited && t.quota != null).map((t) =>
+    '<div><small>' + esc(t.name) + '</small><b>' + esc(t.left) + '</b><small>จาก ' + esc(t.quota) + ' วัน</small></div>').join('');
   app.innerHTML = header('ยื่นลา') +
-    '<div class="box"><div class="bal">' +
-    '<div><small>ลาป่วยคงเหลือ</small><b>' + esc(b.sick.left) + '</b><small>จาก ' + esc(b.sick.quota) + ' วัน</small></div>' +
-    '<div><small>ลากิจคงเหลือ</small><b>' + esc(b.personal.left) + '</b><small>จาก ' + esc(b.personal.quota) + ' วัน</small></div></div></div>' +
+    '<div class="box"><div class="hint" style="text-align:left;margin-bottom:8px">สิทธิ์คงเหลือปีนี้</div><div class="bal">' + balHtml + '</div></div>' +
     '<div class="box"><label class="f">ประเภทการลา</label><div class="seg" id="seg">' +
-    '<button type="button" data-v="ลาป่วย">ลาป่วย</button><button type="button" data-v="ลากิจ">ลากิจ</button></div>' +
+    types.map((t) => '<button type="button" data-v="' + esc(t.name) + '" data-cal="' + (t.calendar ? 1 : 0) + '">' + esc(t.name.replace('ลาไม่รับค่าจ้าง', 'ไม่รับค่าจ้าง')) + '</button>').join('') +
+    '</div><div class="hint" id="thint" style="text-align:left;margin-top:6px"></div>' +
     '<label class="f" for="s">ตั้งแต่วันที่</label><input type="date" id="s" value="' + today + '">' +
     '<label class="f" for="e">ถึงวันที่</label><input type="date" id="e" value="' + today + '">' +
     '<label class="f" for="r">เหตุผล</label><textarea id="r" maxlength="300" placeholder="เช่น มีไข้ ไปพบแพทย์"></textarea>' +
@@ -250,6 +252,7 @@ function renderLeave() {
   const err = document.getElementById('err');
   document.querySelectorAll('#seg button').forEach((x) => x.onclick = () => {
     type = x.dataset.v; err.textContent = '';
+    document.getElementById('thint').textContent = x.dataset.cal === '1' ? 'นับรวมวันหยุด' : type === 'ลาไม่รับค่าจ้าง' ? 'ไม่ได้รับค่าจ้างในวันที่ลา' : 'นับเฉพาะวันทำงาน';
     document.querySelectorAll('#seg button').forEach((y) => y.classList.toggle('on', y === x));
   });
   ['s', 'e', 'r', 'fl'].forEach((id) => document.getElementById(id).addEventListener('input', () => { err.textContent = ''; }));
