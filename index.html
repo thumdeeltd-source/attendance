@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ระบบลงเวลา</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --g:#06C755; --gd:#05a647; --r:#E5484D; --b:#2F80ED; --p:#7B61FF; --a:#F2994A; --bg:#F4F6F5; --tx:#1d1d1f; --mu:#6b7280; --bd:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Sarabun',system-ui,sans-serif; background:var(--bg); color:var(--tx); font-size:16px; line-height:1.5; }
+  .wrap { max-width:480px; margin:0 auto; padding:16px 16px 120px; }
+  .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .top h1 { font-size:20px; margin:0; font-weight:600; }
+  .who { font-size:14px; color:var(--mu); text-align:right; }
+  .box { background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; border:1px solid var(--bd); }
+  .clock { text-align:center; font-size:44px; font-weight:600; letter-spacing:1px; }
+  .date { text-align:center; color:var(--mu); margin-top:-4px; }
+  .big { display:block; width:200px; height:200px; margin:22px auto 6px; border-radius:50%; border:none; color:#fff; font-size:26px; font-weight:600; font-family:inherit; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .big:active { transform:scale(.97); }
+  .big[disabled] { opacity:.6; }
+  .hint { text-align:center; color:var(--mu); font-size:14px; }
+  .card { border-radius:14px; overflow:hidden; background:#fff; border:1px solid var(--bd); margin-bottom:14px; }
+  .card .hd { color:#fff; padding:12px 16px; font-weight:600; font-size:17px; }
+  .card .bd { padding:12px 16px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:15px; }
+  .row span:first-child { color:var(--mu); }
+  .row span:last-child { text-align:right; }
+  .tag { margin-top:10px; padding:8px; border-radius:8px; text-align:center; font-size:14px; font-weight:600; }
+  label.f { display:block; font-size:14px; color:var(--mu); margin:12px 0 4px; }
+  input, select, textarea { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--bd); border-radius:10px; background:#fff; }
+  textarea { min-height:80px; resize:vertical; }
+  .seg { display:flex; gap:8px; }
+  .seg button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--bd); background:#fff; font:inherit; }
+  .seg button.on { border-color:var(--p); background:#F1EEFF; color:var(--p); font-weight:600; }
+  .btn { display:block; width:100%; padding:13px; border:none; border-radius:12px; font:inherit; font-weight:600; color:#fff; background:var(--g); margin-top:16px; }
+  .btn.sec { background:#fff; color:var(--tx); border:1px solid var(--bd); }
+  .btn[disabled] { opacity:.6; }
+  .err { color:var(--r); font-size:14px; margin-top:6px; min-height:1px; }
+  .bal { display:flex; gap:10px; }
+  .bal div { flex:1; background:var(--bg); border-radius:10px; padding:10px; text-align:center; }
+  .bal b { display:block; font-size:22px; }
+  .bal small { color:var(--mu); }
+  h2 { font-size:16px; margin:18px 0 8px; display:flex; justify-content:space-between; align-items:center; }
+  h2 small { font-weight:400; color:var(--mu); font-size:13px; }
+  .item { display:flex; gap:12px; background:#fff; border:1px solid var(--bd); border-radius:12px; padding:12px; margin-bottom:8px; align-items:flex-start; }
+  .item input { width:22px; height:22px; margin-top:2px; flex:none; }
+  .item .t { font-weight:600; }
+  .item .s { font-size:14px; color:var(--mu); }
+  .chip { display:inline-block; background:#FDE8E8; color:#B42318; font-size:12px; padding:1px 8px; border-radius:6px; margin:4px 4px 0 0; font-weight:600; }
+  .item a { font-size:14px; color:var(--b); }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--bd); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .in { max-width:480px; margin:0 auto; display:flex; gap:8px; align-items:center; }
+  .bar .cnt { flex:1; font-size:14px; color:var(--mu); }
+  .bar button { padding:10px 16px; border:none; border-radius:10px; font:inherit; font-weight:600; color:#fff; }
+  .link { background:none; border:none; color:var(--b); font:inherit; font-size:13px; padding:0; }
+  .center { text-align:center; padding:40px 10px; color:var(--mu); }
+  .spin { width:34px; height:34px; border:3px solid var(--bd); border-top-color:var(--g); border-radius:50%; margin:0 auto 12px; animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="center"><div class="spin"></div>กำลังโหลด…</div></div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="config.js"></script>
+<script>
+const CFG = window.APP_CONFIG || {};
+const app = document.getElementById('app');
+const KEYWORD = { checkin: 'เข้างาน', checkout: 'เลิกงาน', leave: 'ยื่นลา', register: 'ลงทะเบียน' };
+const TONE = {
+  green: ['#067A3A', '#E3F8EA'], amber: ['#A35200', '#FFF1DE'], red: ['#B42318', '#FDE8E8'], blue: ['#1D5FB8', '#E6F0FD'],
+};
+let me = null;
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function deviceId() {
+  try {
+    let id = localStorage.getItem('att_device');
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+      localStorage.setItem('att_device', id);
+    }
+    return id;
+  } catch (e) { return ''; }
+}
+
+async function api(action, data) {
+  const body = Object.assign({ action, idToken: liff.getIDToken() }, data || {});
+  let res;
+  try {
+    res = await fetch(CFG.API_URL, { method: 'POST', body: JSON.stringify(body) });
+  } catch (e) {
+    throw new Error('เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+  }
+  const j = await res.json().catch(() => ({ ok: false, error: 'ระบบตอบกลับผิดรูปแบบ' }));
+  if (!j.ok) { const e = new Error(j.error || 'เกิดข้อผิดพลาด'); e.code = j.code; throw e; }
+  return j;
+}
+
+function header(title) {
+  return '<div class="top"><h1>' + esc(title) + '</h1><div class="who">' +
+    (me && me.name ? esc(me.name) + '<br>' + esc(me.code || '') : '') + '</div></div>';
+}
+function cardHtml(c) {
+  if (!c) return '';
+  const color = c.color || '#06C755';
+  const rows = (c.rows || []).filter((r) => r && r[1] !== '' && r[1] != null)
+    .map((r) => '<div class="row"><span>' + esc(r[0]) + '</span><span' + (r[2] ? ' style="color:' + esc(r[2]) + '"' : '') + '>' + esc(r[1]) + '</span></div>').join('');
+  let tag = '';
+  if (c.tag) { const t = TONE[c.tag.tone || 'amber']; tag = '<div class="tag" style="color:' + t[0] + ';background:' + t[1] + '">' + esc(c.tag.text) + '</div>'; }
+  return '<div class="card"><div class="hd" style="background:' + esc(color) + '">' + esc(c.title) + '</div><div class="bd">' + rows + tag + '</div></div>';
+}
+function showMessage(title, text, tone) {
+  app.innerHTML = header('ระบบลงเวลา') + cardHtml({ title, color: tone || '#2F80ED', rows: [], tag: text ? { text, tone: tone === '#E5484D' ? 'red' : tone === '#06C755' ? 'green' : 'blue' } : null }) +
+    '<button class="btn sec" onclick="location.reload()">โหลดใหม่</button>';
+}
+function showError(e) {
+  const msg = e && e.message ? e.message : String(e);
+  app.innerHTML = header('ระบบลงเวลา') + cardHtml({ title: 'เกิดข้อผิดพลาด', color: '#E5484D', rows: [], tag: { text: msg, tone: 'red' } }) +
+    '<button class="btn sec" onclick="location.reload()">ลองใหม่</button>';
+}
+async function afterResult(keyword) {
+  // ให้บอทตอบกลับเป็นการ์ดในแชท (ไม่เสียโควตาข้อความ)
+  if (!liff.isInClient()) return;
+  try {
+    await liff.sendMessages([{ type: 'text', text: keyword }]);
+    setTimeout(() => liff.closeWindow(), 1500);
+  } catch (e) { /* เปิดจากนอกแชท — แสดงผลบนหน้านี้แทน */ }
+}
+
+// ---------------- ลงทะเบียน ----------------
+function renderRegister() {
+  app.innerHTML = header('ลงทะเบียนพนักงาน') +
+    '<div class="box"><div class="hint" style="text-align:left">ทำครั้งเดียว ระบบจะผูกบัญชี LINE นี้กับรหัสพนักงานของคุณ (ถามรหัส 4 หลักได้จากผู้ดูแลระบบ)</div>' +
+    '<label class="f" for="code">รหัสพนักงาน</label><input id="code" autocomplete="off" placeholder="E001">' +
+    '<label class="f" for="p4">รหัส 4 หลัก (เช่น วันเดือนเกิด)</label><input id="p4" inputmode="numeric" maxlength="4" placeholder="0503">' +
+    '<div class="err" id="err"></div><button class="btn" id="go">ลงทะเบียน</button></div>';
+  const err = document.getElementById('err');
+  ['code', 'p4'].forEach((id) => document.getElementById(id).addEventListener('input', () => { err.textContent = ''; }));
+  document.getElementById('go').onclick = async (ev) => {
+    const code = document.getElementById('code').value.trim();
+    const p4 = document.getElementById('p4').value.trim();
+    if (!code) { err.textContent = 'กรุณากรอกรหัสพนักงาน'; return; }
+    if (!/^\d{4}$/.test(p4)) { err.textContent = 'กรุณากรอกรหัสเป็นตัวเลข 4 หลัก'; return; }
+    ev.target.disabled = true; ev.target.textContent = 'กำลังส่ง…';
+    try {
+      const r = await api('register', { code, phone4: p4, deviceId: deviceId() });
+      app.innerHTML = header('ลงทะเบียนพนักงาน') + cardHtml(r.card);
+      afterResult(KEYWORD.register);
+    } catch (e) {
+      err.textContent = e.message; ev.target.disabled = false; ev.target.textContent = 'ลงทะเบียน';
+    }
+  };
+}
+
+// ---------------- เข้างาน / เลิกงาน ----------------
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('อุปกรณ์นี้ไม่รองรับ GPS'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve(p.coords),
+      (e) => reject(new Error(e.code === 1
+        ? 'ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง — เปิด Location และอนุญาตให้ LINE ใช้ตำแหน่งในการตั้งค่ามือถือ แล้วลองใหม่'
+        : 'หาตำแหน่งไม่สำเร็จ ลองใหม่อีกครั้ง')),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+function renderClock(kind) {
+  const isIn = kind === 'checkin';
+  const color = isIn ? '#06C755' : '#2F80ED';
+  const t = me.today;
+  let status = 'วันนี้ยังไม่ได้กดเข้างาน';
+  if (t) status = 'เข้างาน ' + t.checkIn + ' น. (' + t.inStatus + ')' + (t.checkOut ? ' · เลิกงาน ' + t.checkOut + ' น.' : '');
+  app.innerHTML = header(isIn ? 'เข้างาน' : 'เลิกงาน') +
+    '<div class="box"><div class="clock" id="clk">--:--</div><div class="date" id="dt"></div>' +
+    '<button class="big" id="go" style="background:' + color + '">' + (isIn ? 'กดเข้างาน' : 'กดเลิกงาน') + '</button>' +
+    '<div class="hint" id="st">' + esc(status) + '</div></div><div id="res"></div>';
+  const tick = () => {
+    const d = new Date();
+    const clk = document.getElementById('clk'); if (!clk) return;
+    clk.textContent = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    document.getElementById('dt').textContent = d.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  };
+  tick(); setInterval(tick, 1000);
+
+  const btn = document.getElementById('go');
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'กำลังหาตำแหน่ง…';
+    const res = document.getElementById('res');
+    res.innerHTML = '';
+    try {
+      const c = await getPosition();
+      btn.textContent = 'กำลังบันทึก…';
+      const r = await api(kind, { lat: c.latitude, lng: c.longitude, acc: c.accuracy, deviceId: deviceId() });
+      res.innerHTML = cardHtml(r.card);
+      btn.textContent = 'เรียบร้อย';
+      afterResult(KEYWORD[kind]);
+      setTimeout(() => { btn.disabled = false; btn.textContent = isIn ? 'กดเข้างาน' : 'กดเลิกงาน'; }, 4000);
+    } catch (e) {
+      res.innerHTML = cardHtml({ title: 'ยังไม่ได้บันทึก', color: '#E5484D', rows: [], tag: { text: e.message, tone: 'red' } });
+      btn.disabled = false; btn.textContent = isIn ? 'กดเข้างาน' : 'กดเลิกงาน';
+    }
+  };
+}
+
+// ---------------- ยื่นลา ----------------
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 1600;
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('อ่านรูปไม่ได้')); };
+    img.src = url;
+  });
+}
+function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1]);
+    fr.onerror = () => reject(new Error('อ่านไฟล์ไม่ได้'));
+    fr.readAsDataURL(file);
+  });
+}
+function renderLeave() {
+  const b = me.balance || { sick: {}, personal: {} };
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  app.innerHTML = header('ยื่นลา') +
+    '<div class="box"><div class="bal">' +
+    '<div><small>ลาป่วยคงเหลือ</small><b>' + esc(b.sick.left) + '</b><small>จาก ' + esc(b.sick.quota) + ' วัน</small></div>' +
+    '<div><small>ลากิจคงเหลือ</small><b>' + esc(b.personal.left) + '</b><small>จาก ' + esc(b.personal.quota) + ' วัน</small></div></div></div>' +
+    '<div class="box"><label class="f">ประเภทการลา</label><div class="seg" id="seg">' +
+    '<button type="button" data-v="ลาป่วย">ลาป่วย</button><button type="button" data-v="ลากิจ">ลากิจ</button></div>' +
+    '<label class="f" for="s">ตั้งแต่วันที่</label><input type="date" id="s" value="' + today + '">' +
+    '<label class="f" for="e">ถึงวันที่</label><input type="date" id="e" value="' + today + '">' +
+    '<label class="f" for="r">เหตุผล</label><textarea id="r" maxlength="300" placeholder="เช่น มีไข้ ไปพบแพทย์"></textarea>' +
+    '<label class="f" for="fl">แนบไฟล์ (ใบรับรองแพทย์ / รูป / PDF) — ลาป่วยตั้งแต่ 3 วันควรแนบ</label><input type="file" id="fl" accept="image/*,application/pdf">' +
+    '<div class="err" id="err"></div><button class="btn" id="go" style="background:#7B61FF">ส่งใบลา</button></div><div id="res"></div>';
+  let type = '';
+  const err = document.getElementById('err');
+  document.querySelectorAll('#seg button').forEach((x) => x.onclick = () => {
+    type = x.dataset.v; err.textContent = '';
+    document.querySelectorAll('#seg button').forEach((y) => y.classList.toggle('on', y === x));
+  });
+  ['s', 'e', 'r', 'fl'].forEach((id) => document.getElementById(id).addEventListener('input', () => { err.textContent = ''; }));
+  document.getElementById('go').onclick = async (ev) => {
+    const start = document.getElementById('s').value;
+    const end = document.getElementById('e').value;
+    const reason = document.getElementById('r').value.trim();
+    const f = document.getElementById('fl').files[0];
+    if (!type) { err.textContent = 'กรุณาเลือกประเภทการลา'; return; }
+    if (!start || !end) { err.textContent = 'กรุณาเลือกวันที่ให้ครบ'; return; }
+    if (end < start) { err.textContent = 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม'; return; }
+    if (!reason) { err.textContent = 'กรุณากรอกเหตุผล'; return; }
+    if (f && f.type === 'application/pdf' && f.size > 4 * 1024 * 1024) { err.textContent = 'ไฟล์ PDF ต้องไม่เกิน 4 MB'; return; }
+    ev.target.disabled = true; ev.target.textContent = 'กำลังส่ง…';
+    try {
+      let file = null;
+      if (f) {
+        const isImg = /^image\//.test(f.type);
+        file = { name: isImg ? f.name.replace(/\.\w+$/, '') + '.jpg' : f.name, mime: isImg ? 'image/jpeg' : f.type, data: isImg ? await compressImage(f) : await readBase64(f) };
+      }
+      const r = await api('leave', { type, start, end, reason, file });
+      document.getElementById('res').innerHTML = cardHtml(r.card);
+      ev.target.textContent = 'ส่งแล้ว';
+      afterResult(KEYWORD.leave);
+    } catch (e) {
+      err.textContent = e.message; ev.target.disabled = false; ev.target.textContent = 'ส่งใบลา';
+    }
+  };
+}
+
+// ---------------- อนุมัติ ----------------
+async function renderApprove() {
+  app.innerHTML = header('รออนุมัติ') + '<div class="center"><div class="spin"></div>กำลังโหลดรายการ…</div>';
+  let data;
+  try { data = await api('pending'); } catch (e) { return showError(e); }
+  const sec = (title, items) => {
+    if (!items.length) return '';
+    return '<h2>' + esc(title) + ' <small>' + items.length + ' รายการ</small></h2>' + items.map((it) =>
+      '<label class="item"><input type="checkbox" data-kind="' + esc(it.kind) + '" data-ref="' + esc(it.ref) + '" data-flag="' + (it.flags.length ? 1 : 0) + '">' +
+      '<div><div class="t">' + esc(it.title) + '</div><div class="s">' + esc(it.sub) + '</div>' +
+      it.flags.map((f) => '<span class="chip">' + esc(f) + '</span>').join('') +
+      (it.file ? '<div><a href="' + esc(it.file) + '" target="_blank" rel="noopener">ดูไฟล์แนบ</a></div>' : '') +
+      '</div></label>').join('');
+  };
+  const total = data.registrations.length + data.checkins.length + data.ots.length + data.leaves.length;
+  app.innerHTML = header('รออนุมัติ') +
+    (total ? '<div style="display:flex;justify-content:space-between"><button class="link" id="selClean">เลือกทั้งหมดที่ไม่มีธงเตือน</button><button class="link" id="selNone">ล้างที่เลือก</button></div>' : '<div class="center">ไม่มีรายการรออนุมัติ</div>') +
+    sec('ลงทะเบียนพนักงาน', data.registrations) + sec('เข้างาน', data.checkins) + sec('OT', data.ots) + sec('ใบลา', data.leaves) +
+    '<div id="res"></div>' +
+    (total ? '<div class="bar"><div class="in"><div class="cnt" id="cnt">เลือก 0 รายการ</div>' +
+      '<button id="no" style="background:#E5484D">ปฏิเสธ</button><button id="ok" style="background:#06C755">อนุมัติ</button></div></div>' : '');
+  if (!total) return;
+  const boxes = () => Array.from(document.querySelectorAll('.item input'));
+  const upd = () => { document.getElementById('cnt').textContent = 'เลือก ' + boxes().filter((b) => b.checked).length + ' รายการ'; };
+  boxes().forEach((b) => b.addEventListener('change', upd));
+  document.getElementById('selClean').onclick = () => { boxes().forEach((b) => { b.checked = b.dataset.flag === '0'; }); upd(); };
+  document.getElementById('selNone').onclick = () => { boxes().forEach((b) => { b.checked = false; }); upd(); };
+  const decide = async (decision) => {
+    const items = boxes().filter((b) => b.checked).map((b) => ({ kind: b.dataset.kind, ref: b.dataset.ref }));
+    if (!items.length) { document.getElementById('cnt').textContent = 'กรุณาเลือกรายการก่อน'; return; }
+    if (decision === 'no' && !confirm('ยืนยันปฏิเสธ ' + items.length + ' รายการ?')) return;
+    document.getElementById('ok').disabled = true; document.getElementById('no').disabled = true;
+    try {
+      const r = await api('decide', { decision, items });
+      const bad = r.results.filter((x) => !x.ok);
+      await renderApprove();
+      document.getElementById('res').innerHTML = cardHtml({
+        title: (decision === 'ok' ? 'อนุมัติ' : 'ปฏิเสธ') + 'แล้ว ' + (r.results.length - bad.length) + ' รายการ',
+        color: bad.length ? '#F2994A' : '#06C755',
+        rows: bad.map((x) => [x.ref, x.error]),
+      });
+      window.scrollTo(0, document.body.scrollHeight);
+    } catch (e) {
+      showError(e);
+    }
+  };
+  document.getElementById('ok').onclick = () => decide('ok');
+  document.getElementById('no').onclick = () => decide('no');
+}
+
+// ---------------- เริ่มต้น ----------------
+(async function main() {
+  if (!CFG.LIFF_ID || !/^https:\/\//.test(CFG.API_URL || '')) return showError(new Error('ยังไม่ได้ตั้งค่า config.js'));
+  try {
+    await liff.init({ liffId: CFG.LIFF_ID });
+  } catch (e) { return showError(new Error('เปิดระบบไม่สำเร็จ: ' + e.message)); }
+  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+
+  const page = new URLSearchParams(location.search).get('page') || 'checkin';
+  try {
+    me = await api('me');
+  } catch (e) { return showError(e); }
+
+  if (!me.registered) return renderRegister();
+  if (me.status === 'รออนุมัติ') return showMessage('รอผู้ดูแลระบบอนุมัติ', 'ส่งคำขอลงทะเบียนแล้ว เมื่ออนุมัติบอทจะแจ้งในแชท');
+  if (me.status !== 'ใช้งาน') return showMessage('บัญชีถูกระงับ', 'กรุณาติดต่อผู้ดูแลระบบ', '#E5484D');
+
+  if (page === 'checkout') return renderClock('checkout');
+  if (page === 'leave') return renderLeave();
+  if (page === 'approve') return renderApprove();
+  if (page === 'register') return showMessage('ลงทะเบียนแล้ว', 'บัญชีของคุณพร้อมใช้งาน', '#06C755');
+  return renderClock('checkin');
+})();
+</script>
+</body>
+</html>
